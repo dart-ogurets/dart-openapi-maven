@@ -4,7 +4,7 @@
 	<artifactId>openapi-dart-generator</artifactId>
 	<packaging>jar</packaging>
 	<name>openapi-dart-generator</name>
-	<version>9.3-SNAPSHOT</version>
+	<version>10.1-SNAPSHOT</version>
 
 	<description>
 		dart2 generator from openapi 3.x spec files.
@@ -34,7 +34,7 @@
 	</scm>
 
 	<properties>
-    <openapi-codegen-version>7.23.0</openapi-codegen-version>
+    <openapi-codegen-version>7.28.0</openapi-codegen-version>
     <kotlin.version>2.3.0</kotlin.version>
     <maven.compiler.target>1.17</maven.compiler.target>
     <maven.compiler.source>1.17</maven.compiler.source>

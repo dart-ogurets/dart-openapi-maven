@@ -1,9 +1,9 @@
 package com.bluetrainsoftware.openapi
 
 import com.fasterxml.jackson.databind.node.ObjectNode
+import io.swagger.v3.oas.models.OpenAPI
 import io.swagger.v3.oas.models.Operation
 import io.swagger.v3.oas.models.media.ComposedSchema
-import io.swagger.v3.oas.models.media.Discriminator
 import io.swagger.v3.oas.models.media.Schema
 import io.swagger.v3.parser.ObjectMapperFactory
 import io.swagger.v3.parser.util.OpenAPIDeserializer
@@ -30,16 +30,18 @@ import java.util.regex.Pattern
 import java.util.stream.Collectors
 
 class DartV3ApiGenerator : DartClientCodegen() {
-  private var extraAnyOfClasses: MutableMap<String, AnyOfClass> = HashMap()
-  private var extraAnyParts: MutableSet<String> = HashSet()
-  private var listAnyOf = false
   private var filterDeprecatedApis = false
   private var filterDeprecatedModels = false
+  private var dynamicOneOf = false
+  // the oneOf schemas that only hold values, by the name of the schema
+  private val valueOneOfs: MutableMap<String, ValueOneOf> = HashMap()
+  // the oneOf and anyOf schemas that are a choice of models, by the name of the schema
+  private val modelOneOfs: MutableMap<String, ModelOneOf> = LinkedHashMap()
 
   companion object {
     private const val LIBRARY_NAME = "dart2-api"
     private const val DART2_TEMPLATE_FOLDER = "dart2-v3template"
-    private const val LIST_ANY_OF = "listAnyOf"
+    private const val ONE_OF_VALUES = "oneOfValues"
 
     private val log = LoggerFactory.getLogger(DartV3ApiGenerator::class.java)
   }
@@ -94,11 +96,49 @@ class DartV3ApiGenerator : DartClientCodegen() {
     supportingFiles.add(SupportingFile("apilib.mustache", libFolder, "api.dart"))
     additionalProperties["x-internal-enums"] = extraInternalEnumProperties
     additionalProperties["x-external-formatters"] = extraPropertiesThatUseExternalFormatters
-    additionalProperties["x-dart-anyparts"] = extraAnyParts
     filterDeprecatedApis = additionalProperties["filter-deprecated-apis"] != null
     filterDeprecatedModels = additionalProperties["filter-deprecated-models"] != null
-    listAnyOf = additionalProperties.containsKey(LIST_ANY_OF)
+    dynamicOneOf = when (val mode = additionalProperties[ONE_OF_VALUES]?.toString()?.trim() ?: "typed") {
+      "typed" -> false
+      "dynamic" -> true
+      else -> throw IllegalArgumentException("$ONE_OF_VALUES must be `typed` or `dynamic`, not `$mode`")
+    }
   }
+
+  /**
+   * This is after any inline oneOf definitions have been moved into the components, so this will find those as well.
+   */
+  override fun preprocessOpenAPI(openAPI: OpenAPI) {
+    super.preprocessOpenAPI(openAPI)
+
+    val schemas = openAPI.components?.schemas ?: return
+
+    schemas.forEach { (name, schema) ->
+      // if they have told us what to use for it, leave it alone
+      if (!isMappedByUser(name)) {
+        ValueOneOf.from(openAPI, schema)?.let { valueOneOfs[name] = it }
+        ModelOneOf.from(openAPI, name, schema)?.let { oneOf ->
+          if (oneOf.choices.keys.none { isMappedByUser(it) }) {
+            modelOneOfs[name] = oneOf
+          }
+        }
+
+        if (ValueOneOf.choices(schema) != null && !valueOneOfs.containsKey(name) && !modelOneOfs.containsKey(name)) {
+          log.warn("{} is a oneOf or anyOf that is not all values, nor all models with a discriminator, so it will be " +
+            "one class with the fields of all of them", name)
+        }
+      }
+    }
+
+    if (dynamicOneOf) {
+      ValueOneOf.removeReferences(openAPI, valueOneOfs.keys)
+      valueOneOfs.keys.forEach { schemas.remove(it) }
+      valueOneOfs.clear()
+    }
+  }
+
+  private fun isMappedByUser(schemaName: String) =
+    schemaMapping.containsKey(schemaName) || importMapping.containsKey(toModelName(schemaName))
 
   /**
    * People because they are able to include custom mappings, may need to include 3rd party libraries in their pubspec.
@@ -207,6 +247,10 @@ class DartV3ApiGenerator : DartClientCodegen() {
     return false
   }
 
+  // a list or map has the same complexType as what is inside it
+  private fun valueOneOfFor(cp: CodegenProperty): ValueOneOf? =
+    valueOneOfs.entries.find { toModelName(it.key) == cp.complexType }?.value
+
   private fun nullable(cp: CodegenProperty): Boolean {
     if (cp.vendorExtensions.containsKey("x-inner")) {
       //  the default for nullable is true, so if it is false we should always honour it
@@ -225,6 +269,20 @@ class DartV3ApiGenerator : DartClientCodegen() {
    * classLevelField: is this actually a field at the top level, sub-fields may not have transforms applied.
    */
   private fun correctInternals(model: CodegenModel, cp: CodegenProperty, classLevelField: Boolean) {
+    valueOneOfFor(cp)?.let {
+      if (it.hasContainer) {
+        cp.vendorExtensions["x-deep-equality"] = true
+      }
+      if (it.defaultValue != null && !cp.isContainer) {
+        cp.defaultValue = "const ${cp.complexType}._(${it.defaultValue})"
+      }
+    }
+
+    if (cp.name == "other") {
+      // clashes with the name of the parameter to operator ==
+      cp.vendorExtensions["x-named-other"] = true
+    }
+
     if (nullable(cp)) {
       cp.vendorExtensions["x-dart-nullable"] = "1"
     }
@@ -264,7 +322,7 @@ class DartV3ApiGenerator : DartClientCodegen() {
     if (cp.allowableValues != null && cp.allowableValues["enumVars"] != null || isComposedEnum) {
       // "internal" enums
       if (cp.getMin() == null && cp.complexType == null) {
-        cp.enumName = model.classname + cp.nameInCamelCase + "Enum"
+        cp.enumName = model.classname + cp.nameInPascalCase + "Enum"
         if (cp.isArray) {
           cp.dataType = listSetPrefix(cp) + cp.enumName + propertyListOrMapSuffix(cp.items) + ">"  + listOrMapSuffix(cp)
           if (cp.isNullable && cp.items != null) {
@@ -408,16 +466,6 @@ class DartV3ApiGenerator : DartClientCodegen() {
   override fun updateAllModels(originalModels: MutableMap<String, ModelsMap>): Map<String, ModelsMap> {
     super.updateAllModels(originalModels)
 
-    if (listAnyOf) {
-      // add models for List<AnyOf<*>> classes
-      extraAnyOfClasses.values.forEach { anyOfClass: AnyOfClass ->
-        val modelMap = anyOfClass.toModelMap(this)
-        modelMap["isUsedModel"] = "true"
-        modelFilesNotToDeleted.add(anyOfClass.fileName + ".dart")
-        originalModels[anyOfClass.fileName] = modelMap
-      }
-    }
-
     val allModels = mutableMapOf<String, CodegenModel>()
 
     originalModels.values.forEach { modelData: ModelsMap ->
@@ -425,7 +473,9 @@ class DartV3ApiGenerator : DartClientCodegen() {
         determineInterestingModels(modelData.models, allModels)
       }
     }
-    // we need this one first
+    // this has to be before we look at any fields, because these don't have any
+    tagOneOfs(allModels)
+    // we need this one before the rest
     updateModelsWithAllOfInheritance(allModels)
     // this requires knowledge of inheritance
     correctInternalsOfModels(allModels)
@@ -433,6 +483,35 @@ class DartV3ApiGenerator : DartClientCodegen() {
     filterNullableArraysByNonInheritedProperties(allModels)
 
     return originalModels
+  }
+
+  private fun tagOneOfs(allModels: Map<String, CodegenModel>) {
+    allModels.values.forEach { cm ->
+      valueOneOfs[cm.schemaName]?.let {
+        cm.vendorExtensions["x-one-of"] = it.toTemplate(cm.classname)
+        removeFields(cm)
+      }
+      modelOneOfs[cm.schemaName]?.let {
+        cm.vendorExtensions["x-sealed"] = it.toTemplate(cm.classname, this::toModelName)
+        removeFields(cm)
+      }
+
+      val implements = modelOneOfs.filterValues { it.choices.containsKey(cm.schemaName) }.keys.map { toModelName(it) }
+      if (implements.isNotEmpty()) {
+        cm.vendorExtensions["x-implements-sealed"] = implements.joinToString(", ")
+      }
+      if (implements.isNotEmpty() || cm.parent != null) {
+        cm.vendorExtensions["x-overrides"] = true
+      }
+    }
+  }
+
+  // OpenAPI puts all the fields of all the choices into the one class
+  private fun removeFields(cm: CodegenModel) {
+    cm.vars = mutableListOf()
+    cm.hasVars = false
+    cm.parent = null
+    cm.parentModel = null
   }
 
   private fun correctInternalsOfModels(allModels: MutableMap<String, CodegenModel>) {
@@ -507,10 +586,6 @@ class DartV3ApiGenerator : DartClientCodegen() {
   private fun updateModelsWithAllOfInheritance(models: Map<String, CodegenModel>) {
     // Workaround for https://github.com/OpenAPITools/openapi-generator/issues/11846
     for (cm in models.values) {
-      if (cm.name == "Entity2") {
-        println("blah")
-      }
-
       var parent = cm.parentModel
 
       val properties = cm.vars.map { it.name }.toMutableSet()
@@ -640,6 +715,9 @@ class DartV3ApiGenerator : DartClientCodegen() {
           p.baseType = p.dataType
         }
 
+        if (p.dataType == "dynamic") {
+          p.vendorExtensions["x-simpledynamic"] = "t"
+        }
       })
     }
     return som
@@ -651,10 +729,12 @@ class DartV3ApiGenerator : DartClientCodegen() {
       schema.default?.toString()
     } else if (ModelUtils.isArraySchema(schema)) {
       if (schema.uniqueItems == true) {
-        "Set()"
+        "{}"
       } else {
         schema.default?.toString()
       }
+    } else if (ModelUtils.getType(schema) == null && schema.`$ref` == null && schema.default != null) {
+      ValueOneOf.dartLiteral(schema.default) // it could be anything, so go by what the default is
     } else if (schema.default != null) {
       val s = if (ModelUtils.isStringSchema(schema)) "'" + schema.default.toString()
         .replace("'", "\\'") + "'" else schema.default.toString()
@@ -784,109 +864,6 @@ class DartV3ApiGenerator : DartClientCodegen() {
     rdr = BufferedReader(isr)
     while (rdr.readLine().also { line = it } != null) {
       println(line)
-    }
-  }
-
-  override fun toAnyOfName(originalNames: MutableList<String>?, composedSchema: Schema<*>?): String {
-    val names = ArrayList(originalNames)
-
-    if (listAnyOf) {
-      // create models for List<anyOf> classes that have discriminator
-      if (composedSchema?.discriminator != null) {
-        names.sort()
-        val namesFilename = names.map { name ->
-          toModelFilename(name)
-        }.toList()
-
-        val namesCapitalized = names.map { str: String? ->
-          org.apache.commons.lang3.StringUtils.capitalize(
-            str
-          )
-        }
-        val className = "AnyOf" + java.lang.String.join("", namesCapitalized)
-        val enumClassName = "AnyOfDiscriminator" + java.lang.String.join("", namesCapitalized)
-        val fileName = "any_of_" + java.lang.String.join("_", namesFilename)
-        val filePart = "model/$fileName.dart"
-        // collect any of classes
-        extraAnyOfClasses[className] = AnyOfClass(
-          fileName, toModelName(className), toModelName(enumClassName),
-          composedSchema
-        )
-        extraAnyParts.add(filePart)
-        return className
-      }
-    }
-    return super.toAnyOfName(names, composedSchema)
-  }
-
-  class AnyOfClass(
-    val fileName: String,
-    private val className: String,
-    private val enumClassName: String,
-    private val composedSchema: Schema<*>?
-  ) {
-    private val discriminatorProperty: Discriminator? = composedSchema?.discriminator
-
-    init {
-      assert(discriminatorProperty != null)
-    }
-
-    fun toCodegenModel(): CodegenModel {
-      val model = CodegenModel()
-
-      model.classname = className
-      model.name = className
-      model.isEnum = false
-
-      return model
-    }
-
-    fun toModelMap(generator: DartV3ApiGenerator): ModelsMap {
-      val data = ModelsMap()
-      val innerTypes: MutableList<Map<String, Any?>> = ArrayList()
-      val collectedTypes: MutableList<String> = ArrayList()
-
-      data["pubName"] = generator.pubName
-      data["isAnyOfClass"] = true
-      data["classname"] = className
-      data["enumClassname"] = enumClassName
-      data["discriminatorProperty"] = discriminatorProperty!!.propertyName
-      data["innerTypes"] = innerTypes
-      data["nullSafe"] = generator.additionalProperties["nullSafe"]
-
-      // 6.4.0+ needs this because otherwise it explodes
-      val model = ModelMap()
-      model.model = toCodegenModel()
-//      model.put("isUsedModel", "false")
-      model["importPath"] = "model.${className}"
-      data["models"] = mutableListOf(model)
-
-      composedSchema?.anyOf?.forEach(Consumer { schema: Schema<*> ->
-        val ref = schema.`$ref`
-        val type = generator.getTypeDeclaration(schema)
-        collectedTypes.add(type)
-        var discriminatorValue = ModelUtils.getSimpleRef(ref)
-        // lookup discriminator mappings if there are any
-        if (discriminatorProperty.mapping != null) {
-          for ((key, value) in discriminatorProperty.mapping) {
-            if (value == ref) {
-              discriminatorValue = key
-            }
-          }
-        }
-        innerTypes.add(createType(type, discriminatorValue))
-      })
-
-      collectedTypes.sort()
-
-      data["anyOfTemplate"] = java.lang.String.join(",", collectedTypes)
-      return data
-    }
-
-    companion object {
-      private fun createType(classname: String, discriminatorValue: String): Map<String, Any?> {
-        return mapOf(Pair("classname", classname), Pair("discriminatorValue", discriminatorValue))
-      }
     }
   }
 }

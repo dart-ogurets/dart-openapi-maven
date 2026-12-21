@@ -1,10 +1,11 @@
-library {{pubName}}.api;
+// not every API uses all of the imports, and your own parts refer to the library by name
+// ignore_for_file: unused_import, unnecessary_library_name
 
 {{#pubDescription}}
 /// {{{.}}}
 {{/pubDescription}}
+library {{pubName}}.api;
 
-import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:openapi_dart_common/openapi.dart';
@@ -25,6 +26,3 @@ part 'api_client.dart';
 part '{{{.}}}';
 {{/x-dart-parts}}
 
-{{#x-dart-anyparts}}
-part '{{{.}}}';
-{{/x-dart-anyparts}}

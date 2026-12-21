@@ -27,7 +27,6 @@ public class SampleRunner {
 //      "--global-property", "skipFormModel=false",
 //      "--additional-properties", "x-use-5x-nullable=true",
       "--additional-properties", "localDev=/Users/richard/projects/fh/openapi_dart_common",
-        "--additional-properties", "listAnyOf=true",
       "--output", "sample-app/" + getClass().getSimpleName())
       .toArray(new String[0]));
   }
@@ -45,7 +44,6 @@ public class SampleRunner {
 //      "--additional-properties", "pubName=sample_app",
 //      "--additional-properties", "nullSafe=true",
 //      "--additional-properties", "nullSafe-array-default=true",
-//      "--additional-properties", "listAnyOf=true",
 //      "--output", outputFolder)
 //      .toArray(new String[0]));
 //
@@ -65,7 +63,6 @@ public class SampleRunner {
 //      "--generator-name", "dart2-api",
 //      "--additional-properties", "pubName=sample_app",
 //      // "--additional-properties", "nullSafe=false", // passing anything turns null safety on
-//      "--additional-properties", "listAnyOf=true",
 //      "--output", outputFolder)
 //      .toArray(new String[0]));
 //

@@ -1,0 +1,37 @@
+{{#description}}
+/// {{{description}}}
+///
+{{/description}}
+{{#vendorExtensions.x-sealed}}
+/// This is one of: {{#choices}}[{{classname}}]{{^-last}}, {{/-last}}{{/choices}}. You can `switch` on it, or use the `as...` getters (which
+/// are also available on null).
+sealed class {{classname}} {
+  /// Throws a [FormatException] if the discriminator isn't there, or isn't one the API has.
+  factory {{classname}}.fromJson(dynamic json) => switch (json[{{{discriminator}}}]?.toString()) {
+    {{#choices}}
+    {{{values}}} => {{classname}}.fromJson(json),
+    {{/choices}}
+    final unknown => throw FormatException('{{classname}} cannot have a discriminator of $unknown'),
+  };
+
+  dynamic toJson();
+{{^disableCopyWith}}
+
+  {{classname}} copyWith();
+{{/disableCopyWith}}
+
+  static {{{listType}}} listFromJson(List<dynamic>? json) =>
+    json == null ? [] : json.map((value) => {{#nullable}}value == null ? null : {{/nullable}}{{classname}}.fromJson(value)).toList();
+
+  static {{{setType}}} setFromJson(List<dynamic>? json) =>
+    json == null ? {} : json.map((value) => {{#nullable}}value == null ? null : {{/nullable}}{{classname}}.fromJson(value)).toSet();
+}
+
+extension {{classname}}Accessors on {{classname}}? {
+{{#choices}}
+  /// this as a [{{classname}}], or null if it is something else
+  {{classname}}? get as{{classname}} => switch (this) { final {{classname}} v => v, _ => null };
+
+{{/choices}}
+}
+{{/vendorExtensions.x-sealed}}

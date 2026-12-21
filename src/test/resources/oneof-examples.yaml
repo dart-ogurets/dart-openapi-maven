@@ -1,0 +1,47 @@
+openapi: 3.0.1
+info:
+  title: oneOf example
+  version: 1.0.0
+paths:
+  /sample:
+    get:
+      tags:
+        - SampleService
+      operationId: "sample"
+      responses:
+        "200":
+          description: "Sample"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentMethod"
+components:
+  schemas:
+    PaymentMethod:
+      oneOf:
+        - $ref: '#/components/schemas/CreditCard'
+        - $ref: '#/components/schemas/BankTransfer'
+      discriminator:
+        propertyName: paymentType
+
+    CreditCard:
+      type: object
+      required: [paymentType, cardNumber]
+      properties:
+        paymentType:
+          type: string
+          enum: [credit_card]
+        cardNumber:
+          type: string
+      additionalProperties: false
+
+    BankTransfer:
+      type: object
+      required: [paymentType, iban]
+      properties:
+        paymentType:
+          type: string
+          enum: [bank_transfer]
+        iban:
+          type: string
+      additionalProperties: false
