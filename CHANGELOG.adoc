@@ -4,6 +4,7 @@
 
 - Based on 7.28.+ of the OpenApi Maven plugin infrastructure
 - The generated code needs Dart 3.12 or later
+- The generator itself now needs Java 17 to run. This was always the intention, but it was being compiled for Java 8.
 - `oneOf` and `anyOf` now generate types, see the README for how to use them:
 ** if the choices are all values (booleans, numbers, strings, lists, maps), a type with `asBoolean`, `asNumber`, `asString` and so on.
 Use `oneOfValues=dynamic` to have them as `dynamic` instead.
