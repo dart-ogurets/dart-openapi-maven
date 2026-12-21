@@ -1,0 +1,181 @@
+openapi: 3.0.1
+info:
+  title: one of api
+  description: oneOf definitions that only hold values, along with other things that used to upset the analyzer
+  version: "1.0.0"
+paths:
+  /pastry/{shop}/{id}:
+    post:
+      tags: [PastryService]
+      operationId: updatePastry
+      parameters:
+        - {name: shop, in: path, required: true, schema: {type: string}}
+        - {name: id, in: path, required: true, schema: {type: string}}
+        - {name: filling, in: query, schema: {$ref: "#/components/schemas/PastryValue"}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PastryValue"}
+      responses:
+        "200":
+          description: the pastry
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Pastry"}
+  /pastry:
+    get:
+      tags: [PastryService]
+      operationId: allValues
+      deprecated: true
+      responses:
+        "200":
+          description: all the values
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: "#/components/schemas/PastryValue"}
+components:
+  schemas:
+    PastryValue:
+      nullable: true
+      description: "what is in it"
+      oneOf:
+        - type: boolean
+        - type: number
+        - type: string
+    StrictValue:
+      oneOf:
+        - $ref: "#/components/schemas/JustAString"
+        - type: integer
+    JustAString:
+      type: string
+    ConfigValue:
+      nullable: true
+      oneOf:
+        - type: string
+        - type: array
+          items: {type: string}
+        - type: object
+          additionalProperties: {type: string}
+    Pastry:
+      type: object
+      required: [strict, name]
+      properties:
+        name: {type: string}
+        value: {$ref: "#/components/schemas/PastryValue"}
+        strict: {$ref: "#/components/schemas/StrictValue"}
+        config: {$ref: "#/components/schemas/ConfigValue"}
+        wrapped:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/StrictValue"
+        preset:
+          default: tofu
+          oneOf:
+            - type: string
+            - type: boolean
+        inline:
+          nullable: true
+          oneOf:
+            - type: boolean
+            - type: string
+        values:
+          type: array
+          default: []
+          items: {$ref: "#/components/schemas/PastryValue"}
+        stricts:
+          type: array
+          default: []
+          items: {$ref: "#/components/schemas/StrictValue"}
+        uniqueStricts:
+          type: array
+          uniqueItems: true
+          default: []
+          items: {$ref: "#/components/schemas/StrictValue"}
+        byName:
+          type: object
+          nullable: true
+          additionalProperties: {$ref: "#/components/schemas/ConfigValue"}
+    Meow:
+      type: object
+      required: [other, names, counts]
+      properties:
+        other: {type: string}
+        names:
+          type: array
+          uniqueItems: true
+          items: {type: string}
+        counts:
+          type: array
+          uniqueItems: true
+          items: {type: integer}
+    Anything:
+      type: object
+    AnythingElse:
+      allOf:
+        - $ref: "#/components/schemas/Anything"
+    AnythingAgain:
+      allOf:
+        - $ref: "#/components/schemas/AnythingElse"
+    CatFood:
+      description: "all three ways of finding out what the discriminator is"
+      nullable: true
+      oneOf:
+        - $ref: "#/components/schemas/Tuna"
+        - $ref: "#/components/schemas/Chicken"
+        - $ref: "#/components/schemas/Salmon"
+      discriminator:
+        propertyName: kind
+        mapping:
+          tuna: "#/components/schemas/Tuna"
+          tuna-in-jelly: Tuna
+    Snack:
+      description: "a model can be in more than one"
+      anyOf:
+        - $ref: "#/components/schemas/Tuna"
+        - $ref: "#/components/schemas/Chicken"
+      discriminator: {propertyName: kind}
+    Tuna:
+      type: object
+      required: [kind]
+      properties: {kind: {type: string}, tins: {type: integer, nullable: true}}
+    Chicken:
+      allOf:
+        - $ref: "#/components/schemas/Food"
+        - type: object
+          required: [kind]
+          properties:
+            kind: {type: string, enum: [roast-chicken]}
+    Food:
+      type: object
+      properties: {name: {type: string, nullable: true}}
+    Salmon:
+      type: object
+      required: [kind]
+      properties: {kind: {type: string}}
+    AnyValue:
+      anyOf:
+        - type: number
+        - type: boolean
+    Bowl:
+      type: object
+      properties:
+        food: {$ref: "#/components/schemas/CatFood"}
+        snack:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Snack"
+        leftovers:
+          type: array
+          default: []
+          items: {$ref: "#/components/schemas/CatFood"}
+        byCat:
+          type: object
+          nullable: true
+          additionalProperties: {$ref: "#/components/schemas/Snack"}
+        size:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/AnyValue"

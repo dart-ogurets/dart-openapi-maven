@@ -1,13 +1,13 @@
 {{#isArray}}
-  v{{#isNullable}}?{{/isNullable}}.map({{#items}}({{{dataType}}} v) => {{> _to_json_serialise  }} {{/items}} ){{#isNullable}}?{{/isNullable}}.toList()
+  v{{#isNullable}}?{{/isNullable}}.map({{#items}}({{#vendorExtensions.x-innerType}}{{{vendorExtensions.x-innerType}}}{{/vendorExtensions.x-innerType}}{{^vendorExtensions.x-innerType}}{{{dataType}}}{{/vendorExtensions.x-innerType}} v) => {{> _to_json_serialise  }} {{/items}} ){{#isNullable}}?{{/isNullable}}.toList()
 {{/isArray}}
 {{#isMap}}
   Map.fromIterables({{{name}}}{{#isNullable}}!{{/isNullable}}.keys,
-  {{{name}}}{{#isNullable}}!{{/isNullable}}.values.map({{#items}}({{{dataType}}} v) => {{>  _to_json_serialise  }} {{/items}} ))
+  {{{name}}}{{#isNullable}}!{{/isNullable}}.values.map({{#items}}({{#vendorExtensions.x-innerType}}{{{vendorExtensions.x-innerType}}}{{/vendorExtensions.x-innerType}}{{^vendorExtensions.x-innerType}}{{{dataType}}}{{/vendorExtensions.x-innerType}} v) => {{>  _to_json_serialise  }} {{/items}} ))
 {{/isMap}}
 {{^items}}
 {{#isModel}}
-  v.toJson()
+  v{{#isNullable}}?{{/isNullable}}.toJson()
 {{/isModel}}
 {{#isPrimitiveType}}
   v

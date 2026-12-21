@@ -9,8 +9,7 @@
   {{#isDateTime}}{{>_copy_date}}{{/isDateTime}}
   {{#isDate}}{{>_copy_date}}{{/isDate}}
   {{#isModel}}
-    {{^isNullable}}data.copyWith(){{/isNullable}}
-    {{#isNullable}}data == null ? null : data.copyWith(){{/isNullable}}
+    data{{#isNullable}}?{{/isNullable}}.copyWith()
   {{/isModel}}
   {{#isPrimitiveType}}data{{/isPrimitiveType}}
   {{#isAnyType}}data{{/isAnyType}}

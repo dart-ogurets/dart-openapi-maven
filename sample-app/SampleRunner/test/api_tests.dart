@@ -16,8 +16,8 @@ main() {
     expect(w.partialMatch, true);
     expect(w.placeId, "place-id");
     expect(w.types, [
-      GeocodedWaypointTypesEnum.ADDRESS,
-      GeocodedWaypointTypesEnum.NUMBER,
+      GeocodedWaypointTypesEnum.STREET_ADDRESS,
+      GeocodedWaypointTypesEnum.STREET_NUMBER,
     ]);
     var x = w.copyWith();
     expect(w, x);
@@ -33,7 +33,7 @@ main() {
       reason:
           'w hashcode: ${w.hashCode} should equal x hashcode: ${x.hashCode}',
     );
-    var z = w.copyWith(types: [GeocodedWaypointTypesEnum.ADDRESS]);
+    var z = w.copyWith(types: [GeocodedWaypointTypesEnum.STREET_ADDRESS]);
     expect(false, w == z);
     expect(false, w.hashCode == z.hashCode);
     var encodeDecode = LocalApiClient.deserialize(
@@ -130,25 +130,19 @@ main() {
     ]);
   });
 
-  test(
-    "List<AnyOf<MyApple,MyBanana>> - parsing json array with discriminator",
-    () {
-      final items = AnyOfMyAppleMyBanana.listFromJson(
-        jsonDecode(_dummyDiscriminatorJson),
-      );
+  test('anyOf with a discriminator', () {
+    final basket = FruitBasket.fromJson({
+      'owner': 'fiona',
+      'fruits': jsonDecode(_dummyDiscriminatorJson),
+    });
 
-      expect(items, hasLength(2));
-      expect(items[0].discriminator, AnyOfDiscriminatorMyAppleMyBanana.MyApple);
-      expect(items[0].asMyApple().type, "apple");
-      expect(items[0].asMyApple().kind, "Foxwhelp");
-      expect(
-        items[1].discriminator,
-        AnyOfDiscriminatorMyAppleMyBanana.MyBanana,
-      );
-      expect(items[1].asMyBanana().type, "banana");
-      expect(items[1].asMyBanana().count, 42);
-    },
-  );
+    expect(basket.fruits, hasLength(2));
+    expect(basket.fruits[0].asMyApple?.kind, 'Foxwhelp');
+    expect(basket.fruits[0].asMyBanana, null);
+    expect(basket.fruits[1].asMyBanana?.count, 42);
+    expect(FruitBasket.fromJson(basket.toJson()), basket);
+  });
+
   test('double with ints in them tests and vs versa', () {
     const testData = {
       'basicInt': 2.6,

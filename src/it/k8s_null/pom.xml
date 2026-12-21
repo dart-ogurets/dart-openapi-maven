@@ -51,7 +51,7 @@
       <plugin>
         <groupId>org.openapitools</groupId>
         <artifactId>openapi-generator-maven-plugin</artifactId>
-        <version>7.0.1</version>
+        <version>@openapi-codegen-version@</version>
         <dependencies>
           <dependency>
             <groupId>com.bluetrainsoftware.maven</groupId>
@@ -91,9 +91,6 @@
                 </additionalProperty>
                 <additionalProperty>
                   nullSafe-array-default=true
-                </additionalProperty>
-                <additionalProperty>
-                  listAnyOf=true
                 </additionalProperty>
               </additionalProperties>
               <globalProperties>

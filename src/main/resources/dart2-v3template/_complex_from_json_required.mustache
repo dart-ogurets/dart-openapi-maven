@@ -1,2 +1,2 @@
-return (_jsonData == null) ? {{#isArray}}[]{{/isArray}}{{#isMap}}{}{{/isMap}} : ((dynamic data) { return {{>_from_json}}; }(_jsonData));
+return (jsonData == null) ? {{#isArray}}{{#uniqueItems}}{}{{/uniqueItems}}{{^uniqueItems}}[]{{/uniqueItems}}{{/isArray}}{{#isMap}}{}{{/isMap}} : ((dynamic data) { return {{>_from_json}}; }(jsonData));
 

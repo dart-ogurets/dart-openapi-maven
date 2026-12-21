@@ -1,9 +1,9 @@
 // {{{name}}}
-class {{{classname}}}{{#parent}} extends {{parent}}{{/parent}} {
+class {{{classname}}}{{#parent}} extends {{parent}}{{/parent}}{{#vendorExtensions.x-implements-sealed}} implements {{{vendorExtensions.x-implements-sealed}}}{{/vendorExtensions.x-implements-sealed}} {
 {{#vars}}
   {{^isInherited}}
     {{#description}}/* {{{description}}} */{{/description}}
-    {{#deprecated}}@deprecated{{/deprecated}}
+    {{#deprecated}}@Deprecated('deprecated in the API'){{/deprecated}}
     {{^allowableValues}}
       {{^isNullable}}{{^required}}
         late {{/required}}{{/isNullable}}{{{dataType}}} {{{name}}};
@@ -17,7 +17,7 @@ class {{{classname}}}{{#parent}} extends {{parent}}{{/parent}} {
           {{#min}} // range from {{min}} to {{max}}
           {{{dataType}}} {{{name}}}{{#defaultValue}} = {{{defaultValue}}}{{/defaultValue}};
           {{/min}}
-          {{{classname}}}{{nameInCamelCase}}Enum {{{name}}}{{#defaultValue}} = {{{classname}}}{{nameInCamelCase}}Enum.{{{defaultValue}}}{{/defaultValue}};
+          {{{classname}}}{{nameInPascalCase}}Enum {{{name}}}{{#defaultValue}} = {{{classname}}}{{nameInPascalCase}}Enum.{{{defaultValue}}}{{/defaultValue}};
         {{/complexType}}
         {{#complexType}}
           {{^isNullable}}{{^required}}
@@ -28,7 +28,7 @@ class {{{classname}}}{{#parent}} extends {{parent}}{{/parent}} {
   {{/isInherited}}
 {{/vars}}
 {{^hasVars}}{{^parent}}
-  {{^isNullable}}late {{/isNullable}}dynamic json;
+  dynamic json;
 {{/parent}}{{/hasVars}}
 {{#vars}}
   // {{name}} required: {{required}} nullable: {{isNullable}} default: {{vendorExtensions.original-default}} inherited: {{isInherited}} container {{isContainer}}
@@ -43,14 +43,14 @@ class {{{classname}}}{{#parent}} extends {{parent}}{{/parent}} {
     {{^vendorExtensions.required-owned}}
       {{! now we just deal with arrays and maps }}
       {{#isContainer}}
-        {{#isInherited}}{{{dataType}}} {{{name}}}{{/isInherited}}
+        {{#isInherited}}{{#defaultValue}}{{{dataType}}} {{{name}}}{{/defaultValue}}{{^defaultValue}}super.{{{name}}}{{/defaultValue}}{{/isInherited}}
         {{^isInherited}}
           {{#defaultValue}}{{{dataType}}}{{^isNullable}}?{{/isNullable}} {{{name}}}{{/defaultValue}}
           {{^defaultValue}}this.{{{name}}}{{/defaultValue}}
         {{/isInherited}}
       {{/isContainer}}
       {{^isContainer}}
-        {{#isInherited}}{{{dataType}}} {{{name}}}{{/isInherited}}
+        {{#isInherited}}{{#defaultValue}}{{{dataType}}} {{{name}}}{{/defaultValue}}{{^defaultValue}}super.{{{name}}}{{/defaultValue}}{{/isInherited}}
         {{^isInherited}}
           this.{{{name}}}{{#defaultValue}} = {{{defaultValue}}}{{/defaultValue}}
         {{/isInherited}}
@@ -61,22 +61,23 @@ class {{{classname}}}{{#parent}} extends {{parent}}{{/parent}} {
 )
 {{#vendorExtensions.x-has-nullable-arrays-with-defaults}}:{{/vendorExtensions.x-has-nullable-arrays-with-defaults}}
 {{^vendorExtensions.x-has-nullable-arrays-with-defaults}}{{#parent}}:{{/parent}}{{/vendorExtensions.x-has-nullable-arrays-with-defaults}}
-{{#vendorExtensions.x-nullable-arrays-with-defaults}}{{#defaultValue}}this.{{{name}}} = {{{name}}} ?? {{{defaultValue}}}{{/defaultValue}}{{^-last}}, {{/-last}}{{/vendorExtensions.x-nullable-arrays-with-defaults}}
-{{#parent}}{{#vendorExtensions.x-has-nullable-arrays-with-defaults}},{{/vendorExtensions.x-has-nullable-arrays-with-defaults}} super({{#vars}}{{#isInherited}}{{name}}: {{name}}{{#defaultValue}} ?? {{{defaultValue}}}{{/defaultValue}},{{/isInherited}}{{/vars}}) {{/parent}}
+{{#vendorExtensions.x-nullable-arrays-with-defaults}}{{#defaultValue}}{{{name}}} = {{{name}}} ?? {{{defaultValue}}}{{/defaultValue}}{{^-last}}, {{/-last}}{{/vendorExtensions.x-nullable-arrays-with-defaults}}
+{{#parent}}{{#vendorExtensions.x-has-nullable-arrays-with-defaults}},{{/vendorExtensions.x-has-nullable-arrays-with-defaults}} super({{#vars}}{{#isInherited}}{{#defaultValue}}{{name}}: {{name}} ?? {{{defaultValue}}},{{/defaultValue}}{{/isInherited}}{{/vars}}) {{/parent}}
 ;
 
   @override
   String toString() {
-    return '{{{classname}}}[{{#vars}}{{{name}}}=${{{name}}}, {{/vars}}{{^hasVars}}json=$json{{/hasVars}}]';
+    return '{{{classname}}}[{{#vars}}{{{name}}}=${{{name}}}, {{/vars}}{{^hasVars}}json=${{#parent}}{this.json}{{/parent}}{{^parent}}json{{/parent}}{{/hasVars}}]';
   }
 
 {{^hasVars}}
   {{{classname}}}.fromJson(dynamic rawValue) {
-    this.json = rawValue;
+    {{#parent}}this.{{/parent}}json = rawValue;
   }
 
+  {{#vendorExtensions.x-overrides}}@override{{/vendorExtensions.x-overrides}}
   dynamic toJson() {
-    return json;
+    return {{#parent}}this.{{/parent}}json;
   }
 
 {{/hasVars}}
@@ -87,8 +88,8 @@ class {{{classname}}}{{#parent}} extends {{parent}}{{/parent}} {
     static {{{dataType}}} fromJson_{{name}}(Map<String, dynamic> json) {
       {{^vendorExtensions.x-var-is-binary}}
           {{^isNullable}}
-            final _jsonData = json[r'{{{baseName}}}'];
-            if (_jsonData == null) {
+            final jsonData = json[r'{{{baseName}}}'];
+            if (jsonData == null) {
               {{#required}}
                 {{#defaultValue}} return {{{defaultValue}}};{{/defaultValue}}
                 {{^defaultValue}}{{> _deserialisation_error }}{{/defaultValue}}
@@ -114,7 +115,7 @@ class {{{classname}}}{{#parent}} extends {{parent}}{{/parent}} {
         {{/vendorExtensions.x-var-is-binary}}
     {{#vendorExtensions.x-var-is-binary}}
       {{^isNullable}}
-      return {{#isArray}}[]{{/isArray}}{{#isMap}}{}{{/isMap}}{{^isArray}}{{^isMap}}MultipartFile.fromBytes([]){{/isMap}}{{/isArray}};
+      return {{#isArray}}{{#uniqueItems}}{}{{/uniqueItems}}{{^uniqueItems}}[]{{/uniqueItems}}{{/isArray}}{{#isMap}}{}{{/isMap}}{{^isArray}}{{^isMap}}MultipartFile.fromBytes([]){{/isMap}}{{/isArray}};
       {{/isNullable}}
       {{#isNullable}}return null;{{/isNullable}}
   {{/vendorExtensions.x-var-is-binary}}
@@ -122,11 +123,12 @@ class {{{classname}}}{{#parent}} extends {{parent}}{{/parent}} {
     {{/isInherited}}
   {{/vars}}
 
-  {{{classname}}}.fromJson(Map<String, dynamic> json) :
+  {{{classname}}}.fromJson({{#parent}}super.{{/parent}}{{^parent}}Map<String, dynamic> {{/parent}}json) :
   {{#vendorExtensions.x-dart-ownVars}}
-    this.{{{name}}} = fromJson_{{name}}(json){{^-last}}, {{/-last}}
-  {{/vendorExtensions.x-dart-ownVars}}{{#parent}}{{#vendorExtensions.x-dart-hasOwnVars}}, {{/vendorExtensions.x-dart-hasOwnVars}}super.fromJson(json){{/parent}};
+    {{{name}}} = fromJson_{{name}}(json){{^-last}}, {{/-last}}
+  {{/vendorExtensions.x-dart-ownVars}}{{#parent}}{{#vendorExtensions.x-dart-hasOwnVars}}, {{/vendorExtensions.x-dart-hasOwnVars}}super.fromJson(){{/parent}};
 
+  {{#vendorExtensions.x-overrides}}@override{{/vendorExtensions.x-overrides}}
   Map<String, dynamic> toJson() {
     {{> _class_to_json }}
   }
@@ -136,7 +138,7 @@ class {{{classname}}}{{#parent}} extends {{parent}}{{/parent}} {
   }
 
   static Set<{{{classname}}}> setFromJson(List<dynamic>? json) {
-    return json == null ? new Set() : json.map((value) => {{{classname}}}.fromJson(value)).toSet();
+    return json == null ? <{{{classname}}}>{} : json.map((value) => {{{classname}}}.fromJson(value)).toSet();
   }
 
   static Map<String, {{{classname}}}> mapFromJson(Map<String, dynamic>? json) {
@@ -148,42 +150,35 @@ class {{{classname}}}{{#parent}} extends {{parent}}{{/parent}} {
   }
 
   @override
-  bool operator ==(Object __other) {
-    if (identical(this, __other)) {
+  bool operator ==(Object other) {
+    if (identical(this, other)) {
       return true;
     }
 
-    if (__other is {{{classname}}} && runtimeType == __other.runtimeType) {
+    if (other is {{{classname}}} && runtimeType == other.runtimeType) {
 
   {{#hasVars}}return {{#vendorExtensions.x-dart-ownVars}}
-    {{#complexType}}
+    {{#vendorExtensions.x-deep-equality}}
+      const DeepCollectionEquality().equals({{#vendorExtensions.x-named-other}}this.{{/vendorExtensions.x-named-other}}{{{name}}}, other.{{{name}}})
+    {{/vendorExtensions.x-deep-equality}}
+    {{^vendorExtensions.x-deep-equality}}
       {{#isArray}}
-        const {{#uniqueItems}}Set{{/uniqueItems}}{{^uniqueItems}}List{{/uniqueItems}}Equality().equals({{{name}}}, __other.{{{name}}}){{^-last}} &&
-      {{/-last}}
+        const {{#uniqueItems}}Set{{/uniqueItems}}{{^uniqueItems}}List{{/uniqueItems}}Equality().equals({{#vendorExtensions.x-named-other}}this.{{/vendorExtensions.x-named-other}}{{{name}}}, other.{{{name}}})
       {{/isArray}}
       {{^isArray}}
         {{#isMap}}
-          const MapEquality().equals({{{name}}}, __other.{{{name}}}){{^-last}} &&
-        {{/-last}}
+          const MapEquality().equals({{#vendorExtensions.x-named-other}}this.{{/vendorExtensions.x-named-other}}{{{name}}}, other.{{{name}}})
         {{/isMap}}
         {{^isMap}}
-          {{{name}}} == __other.{{{name}}}{{^-last}} && // __other
-        {{/-last}}
+          {{#vendorExtensions.x-named-other}}this.{{/vendorExtensions.x-named-other}}{{{name}}} == other.{{{name}}}
         {{/isMap}}
       {{/isArray}}
-    {{/complexType}}{{^complexType}}
-    {{#isArray}}
-      const {{#uniqueItems}}Set{{/uniqueItems}}{{^uniqueItems}}List{{/uniqueItems}}Equality().equals({{{name}}}, __other.{{{name}}}){{^-last}} &&
-    {{/-last}}
-    {{/isArray}}
-    {{^isArray}}
-     {{{name}}} == __other.{{{name}}}{{^-last}} &&
-    {{/-last}}
-    {{/isArray}}
-  {{/complexType}}{{/vendorExtensions.x-dart-ownVars}}
+    {{/vendorExtensions.x-deep-equality}}
+    {{^-last}} && {{/-last}}
+  {{/vendorExtensions.x-dart-ownVars}}
     {{#parent}} {{#vendorExtensions.x-dart-hasOwnVars}}&&{{/vendorExtensions.x-dart-hasOwnVars}}
-    super==__other{{/parent}};{{/hasVars}}{{^hasVars}}
-    return {{#parent}}super==__other{{/parent}}{{^parent}}json?.equals(__other.json){{/parent}};{{/hasVars}}
+    super == other{{/parent}};{{/hasVars}}{{^hasVars}}
+    return {{#parent}}super == other{{/parent}}{{^parent}}const DeepCollectionEquality().equals(json, other.json){{/parent}};{{/hasVars}}
     }
 
     return false;
@@ -198,49 +193,49 @@ class {{{classname}}}{{#parent}} extends {{parent}}{{/parent}} {
           {{#isNullable}}
           if ({{{name}}} != null) {
           {{/isNullable}}
+      {{#vendorExtensions.x-deep-equality}}
+        hashCode = hashCode * 31 + const DeepCollectionEquality().hash({{{name}}});
+      {{/vendorExtensions.x-deep-equality}}
+      {{^vendorExtensions.x-deep-equality}}
       {{#isArray}}
         hashCode = hashCode * 31 + const {{#uniqueItems}}Set{{/uniqueItems}}{{^uniqueItems}}List{{/uniqueItems}}Equality().hash({{{name}}});
       {{/isArray}}
       {{#isMap}}
-        hashCode = hashCode * 31 + MapEquality().hash({{{name}}});
+        hashCode = hashCode * 31 + const MapEquality().hash({{{name}}});
       {{/isMap}}
       {{^items}}
         hashCode = hashCode * 31 + {{{name}}}.hashCode;
       {{/items}}
+      {{/vendorExtensions.x-deep-equality}}
 
           {{#isNullable}}
             }
           {{/isNullable}}
 
-    {{/isInherited}}{{/vars}}{{/hasVars}}{{^hasVars}}{{^parent}}if (json != null) { hashCode = hashCode ^ json.hashCode; }{{/parent}}{{/hasVars}}
+    {{/isInherited}}{{/vars}}{{/hasVars}}{{^hasVars}}{{^parent}}hashCode = hashCode ^ const DeepCollectionEquality().hash(json);{{/parent}}{{/hasVars}}
 
     return hashCode;
   }
 
   {{^disableCopyWith}}
+    {{#vendorExtensions.x-overrides}}@override{{/vendorExtensions.x-overrides}}
     {{{classname}}} copyWith({{#hasVars}}{
      {{#vars}}
        {{{dataType}}}{{^vendorExtensions.x-simpledynamic}}{{^isNullable}}?{{/isNullable}}{{/vendorExtensions.x-simpledynamic}} {{{name}}},
      {{/vars}}
     }{{/hasVars}}) {
 
-  {{#vars}}
-    final _copy_{{{name}}} = {{{name}}} ??
-
-  {{^isNullable}}
-    {{#isArray}}{{>_complex_copy_required}}{{/isArray}}{{#isMap}}{{>_complex_copy_required}}{{/isMap}}{{^items}}{{^isModel}}this.{{{name}}}{{/isModel}}{{#isModel}}this.{{{name}}}.copyWith(){{/isModel}};{{/items}}
-  {{/isNullable}}
-  {{#isNullable}}
-      {{#isArray}}{{>_complex_copy}}{{/isArray}}{{#isMap}}{{>_complex_copy}}{{/isMap}}{{^items}}{{^isModel}}this.{{{name}}}{{/isModel}}{{#isModel}}this.{{{name}}}?.copyWith(){{/isModel}};{{/items}}
-  {{/isNullable}}
-
-  {{/vars}}
-
-  return {{{classname}}}(
+  return {{{classname}}}{{^hasVars}}.fromJson({{#parent}}this.{{/parent}}json){{/hasVars}}{{#hasVars}}(
       {{#vars}}
-        {{{name}}}: _copy_{{{name}}},
+        {{{name}}}: {{{name}}} ??
+        {{^isNullable}}
+          {{#isArray}}{{>_complex_copy_required}}{{/isArray}}{{#isMap}}{{>_complex_copy_required}}{{/isMap}}{{^items}}this.{{{name}}}{{#isModel}}.copyWith(){{/isModel}}{{/items}},
+        {{/isNullable}}
+        {{#isNullable}}
+          {{#isArray}}{{>_complex_copy}}{{/isArray}}{{#isMap}}{{>_complex_copy}}{{/isMap}}{{^items}}this.{{{name}}}{{#isModel}}?.copyWith(){{/isModel}}{{/items}},
+        {{/isNullable}}
       {{/vars}}
-    );
+    ){{/hasVars}};
   }
   {{/disableCopyWith}}
 }
@@ -271,7 +266,7 @@ class {{{classname}}}{{#parent}} extends {{parent}}{{/parent}} {
               json == null ? <{{{enumName}}}>[] : json.map((value) => fromJson(value)).toList().fromNull();
 
             static Set<{{{enumName}}}> setFromJson(List<dynamic>? json) =>
-              json == null ? new Set() : json.map((value) => fromJson(value)).toSet().fromNull();
+              json == null ? <{{{enumName}}}>{} : json.map((value) => fromJson(value)).toSet().fromNull();
 
             static {{{enumName}}} copyWith({{{enumName}}} instance) => instance;
           }

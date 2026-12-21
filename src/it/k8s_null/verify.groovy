@@ -27,7 +27,7 @@ def runCommand = { strList ->
 }
 
 runCommand("dart pub get")
-runCommand("dart analyze lib")
+runCommand("dart analyze --fatal-infos lib")
 runCommand("dart test test/api_tests.dart")
 
 //System.exit(0)

@@ -10,25 +10,25 @@
       {{enumName}}Extension.{{#vendorExtensions.x-array-items-unique}}set{{/vendorExtensions.x-array-items-unique}}{{^vendorExtensions.x-array-items-unique}}list{{/vendorExtensions.x-array-items-unique}}FromJson(data)
     {{/isEnum}}
     {{#isDateTime}}
-      openApiDateTimeList(data)
+      openApiDateTimeList(data){{#vendorExtensions.x-array-items-unique}}.toSet(){{/vendorExtensions.x-array-items-unique}}
     {{/isDateTime}}
     {{#isDate}}
-      openApiDateTimeList(data)
+      openApiDateTimeList(data){{#vendorExtensions.x-array-items-unique}}.toSet(){{/vendorExtensions.x-array-items-unique}}
     {{/isDate}}
     {{#isModel}}
       {{complexType}}.{{#vendorExtensions.x-array-items-unique}}set{{/vendorExtensions.x-array-items-unique}}{{^vendorExtensions.x-array-items-unique}}list{{/vendorExtensions.x-array-items-unique}}FromJson(data)
     {{/isModel}}
     {{#isPrimitiveType}}
       {{#isNumeric}}
-          (data as {{#vendorExtensions.x-array-items-unique}}Set{{/vendorExtensions.x-array-items-unique}}{{^vendorExtensions.x-array-items-unique}}List{{/vendorExtensions.x-array-items-unique}}<dynamic>{{#x-dart-nullable}}?{{/x-dart-nullable}}){{#x-dart-nullable}}?{{/x-dart-nullable}}.map((n) => (n as num).
+          (data as List<dynamic>{{#x-dart-nullable}}?{{/x-dart-nullable}}){{#x-dart-nullable}}?{{/x-dart-nullable}}.map((n) => (n as num).
         {{#isInteger}}toInt(){{/isInteger}}
         {{^isInteger}}toDouble(){{/isInteger}}
-          ).toList()
+          ){{#vendorExtensions.x-array-items-unique}}.toSet(){{/vendorExtensions.x-array-items-unique}}{{^vendorExtensions.x-array-items-unique}}.toList(){{/vendorExtensions.x-array-items-unique}}
       {{/isNumeric}}
       {{^isNumeric}}
-          (data as {{#vendorExtensions.x-array-items-unique}}Set{{/vendorExtensions.x-array-items-unique}}{{^vendorExtensions.x-array-items-unique}}List{{/vendorExtensions.x-array-items-unique}}<dynamic>{{#x-dart-nullable}}?{{/x-dart-nullable}}){{#x-dart-nullable}}?{{/x-dart-nullable}}.cast<{{{dataType}}}>(){{#x-dart-nullable}} ?? <{{{dataType}}}>[]{{/x-dart-nullable}}
+          (data as List<dynamic>{{#x-dart-nullable}}?{{/x-dart-nullable}}){{#x-dart-nullable}}?{{/x-dart-nullable}}.cast<{{{dataType}}}>(){{#x-dart-nullable}} ?? <{{{dataType}}}>[]{{/x-dart-nullable}}{{#vendorExtensions.x-array-items-unique}}.toSet(){{/vendorExtensions.x-array-items-unique}}
       {{/isNumeric}}
     {{/isPrimitiveType}}
-    {{#isAnyType}}data{{/isAnyType}}
+    {{#isAnyType}}(data as List<dynamic>){{#vendorExtensions.x-array-items-unique}}.toSet(){{/vendorExtensions.x-array-items-unique}}{{/isAnyType}}
   {{/items}}
 {{/items}}

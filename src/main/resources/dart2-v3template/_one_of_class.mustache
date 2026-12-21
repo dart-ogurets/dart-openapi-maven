@@ -1,0 +1,41 @@
+{{#description}}
+/// {{{description}}}
+///
+{{/description}}
+/// This holds one of: {{{vendorExtensions.x-one-of.allowedTypes}}}. It is an extension type, so at runtime it _is_ the raw value,
+/// use the `as...` getters (which are also available on null) to get at it safely.
+extension type const {{classname}}._(Object _value) implements Object {
+  /// Throws an [ArgumentError] if this is not one of the types the API allows.
+  {{classname}}(Object value) : this._(_isAllowed(value) ? value : throw ArgumentError.value(value, 'value', '{{classname}} must be one of {{{vendorExtensions.x-one-of.allowedTypes}}}'));
+
+  {{classname}}.fromJson(dynamic json) : this._(_isAllowed(json) ? json as Object : throw FormatException('{{classname}} must be one of {{{vendorExtensions.x-one-of.allowedTypes}}} but was ${json.runtimeType}'));
+
+  /// The same as the constructor, but null stays null.
+  static {{classname}}? maybe(Object? value) => value == null ? null : {{classname}}(value);
+
+  static bool _isAllowed(Object? value) => {{{vendorExtensions.x-one-of.typeCheck}}};
+
+  dynamic toJson() => _value;
+
+  static {{{vendorExtensions.x-one-of.listType}}} listFromJson(List<dynamic>? json) =>
+    json == null ? [] : json.map((value) => {{#vendorExtensions.x-one-of.nullable}}value == null ? null : {{/vendorExtensions.x-one-of.nullable}}{{classname}}.fromJson(value)).toList();
+
+  static {{{vendorExtensions.x-one-of.setType}}} setFromJson(List<dynamic>? json) =>
+    json == null ? {} : json.map((value) => {{#vendorExtensions.x-one-of.nullable}}value == null ? null : {{/vendorExtensions.x-one-of.nullable}}{{classname}}.fromJson(value)).toSet();
+{{^disableCopyWith}}
+
+  {{classname}} copyWith() => this;
+{{/disableCopyWith}}
+}
+
+extension {{classname}}Accessors on {{classname}}? {
+  /// the value as it is in the JSON
+  Object? get asRaw => this;
+
+  bool get isNull => this == null;
+{{#vendorExtensions.x-one-of.accessors}}
+
+  /// the value, or null if it is not a `{{{type}}}`
+  {{{type}}}? get {{name}} => switch (asRaw) { final {{{match}}} v => v{{{convert}}}, _ => null };
+{{/vendorExtensions.x-one-of.accessors}}
+}

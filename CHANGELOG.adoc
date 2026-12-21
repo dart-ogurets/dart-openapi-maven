@@ -1,5 +1,29 @@
 = Changelog
 
+== 10.x Series
+
+- Based on 7.28.+ of the OpenApi Maven plugin infrastructure
+- The generated code needs Dart 3.12 or later
+- `oneOf` and `anyOf` now generate types, see the README for how to use them:
+** if the choices are all values (booleans, numbers, strings, lists, maps), a type with `asBoolean`, `asNumber`, `asString` and so on.
+Use `oneOfValues=dynamic` to have them as `dynamic` instead.
+** if the choices are all models and there is a discriminator, a sealed class that the models implement
+- The generated code has no issues when analyzed with `flutter_lints` 6 on Dart 3.14
+
+Breaking changes:
+
+- the `listAnyOf` property, and the `AnyOfXY` classes that came with it, have gone. Nothing used those classes, the fields had
+a different type. The fields are now the sealed class.
+- enums inside a class are named `ClassFieldEnum` again. They have been `ClassfieldEnum` since OpenAPI started changing the case of names in 7.x.
+
+Fixes:
+
+- arrays with `uniqueItems` could not be read from JSON if they had strings, numbers or booleans in them
+- arrays and maps that can have null items did not compile
+- `copyWith` lost the content of objects that have no properties, and comparing them threw an exception. If they extended another
+one, `toJson` returned the wrong thing.
+- maps without a model in them are compared by content, as they already were for `hashCode`
+
 == 9.2
 
 - tags API calls and properties that are deprecated with `@deprecated` to encourage

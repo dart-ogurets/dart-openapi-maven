@@ -1,19 +1,18 @@
-/* nullable: {{isNullable}}, vend: {{vendorExtentions}} */
 data{{#isNullable}}?{{/isNullable}}.
 {{#items}}
   {{#isArray}}
     map((data) { return (({{{dataType}}} data) {
-    return {{>_copy}};})(data); }){{#isNullable}}?{{/isNullable}}{{#uniqueItems}}.toSet(){{/uniqueItems}}{{^uniqueItems}}.toList(){{/uniqueItems}}
+    return {{>_copy}};})(data); }){{#uniqueItems}}.toSet(){{/uniqueItems}}{{^uniqueItems}}.toList(){{/uniqueItems}}
   {{/isArray}}
   {{#isMap}}
-    map((data) { ((data) { return {{>_copy}};})(data); }){{#isNullable}}?{{/isNullable}}.toList()
+    map((data) { ((data) { return {{>_copy}};})(data); }).toList()
   {{/isMap}}
   {{^items}}
     {{^isModel}}
       {{#vendorExtensions.x-array-items-unique}}toSet(){{/vendorExtensions.x-array-items-unique}}{{^vendorExtensions.x-array-items-unique}}toList(){{/vendorExtensions.x-array-items-unique}}
     {{/isModel}}
     {{#isModel}}
-      map((data) => {{>_copy}}){{#isNullable}}?{{/isNullable}}.{{#vendorExtensions.x-array-items-unique}}toSet(){{/vendorExtensions.x-array-items-unique}}{{^vendorExtensions.x-array-items-unique}}toList(){{/vendorExtensions.x-array-items-unique}}
+      map((data) => {{>_copy}}).{{#vendorExtensions.x-array-items-unique}}toSet(){{/vendorExtensions.x-array-items-unique}}{{^vendorExtensions.x-array-items-unique}}toList(){{/vendorExtensions.x-array-items-unique}}
     {{/isModel}}
   {{/items}}
 {{/items}}

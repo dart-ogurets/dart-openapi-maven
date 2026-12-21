@@ -1,5 +1,6 @@
 part of {{pubName}}.api;
 
+{{>_ignores}}
 
 
 class LocalApiClient {
@@ -24,9 +25,11 @@ class LocalApiClient {
       {{#models}}
         {{#model}}
           {{#isUsedModel}}
+          {{^vendorExtensions.x-one-of}}
           if (value is {{classname}}) {
             return value.toJson();
           }
+          {{/vendorExtensions.x-one-of}}
           {{/isUsedModel}}
         {{/model}}
       {{/models}}
